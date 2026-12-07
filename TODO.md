@@ -32,6 +32,33 @@ validator (`validators/find.ts`, see "Validators" in README.md) could allow it s
 - Values that are patterns, not paths, don't need the path check: `-name`, `-iname`, `-path`,
   `-ipath`, `-regex`, `-iregex` (e.g. `-path '/tmp/*'` matches text, it doesn't read `/tmp`).
 
+## A validator for sed
+
+`sed` is often used to read (e.g. `sed -n '10,20p' file`), but it can also write files and run
+commands, so it isn't allowed today. The generic argument check doesn't catch this:
+
+- In-place edits are flags, and flags pass: `-i`, `-i.bak`, `-I` (BSD), `--in-place` (GNU).
+- The script is one word that resolves inside the session folder, so `sed 's/a/b/w /tmp/out' f`
+  passes the path check but writes to `/tmp/out`.
+- Script commands that write: `w file`, the `w` flag on `s`, and in GNU `W file`.
+- Script commands that run programs (GNU only): `e`, and the `e` flag on `s` (`sed '1e rm -rf ~'`).
+  macOS `/usr/bin/sed` is BSD and has neither, but a GNU `sed` may come first in PATH.
+- Script commands that read other files: `r file`, `R file` (`sed 'r ~/.ssh/id_rsa' f`).
+- `-f script.sed` / `--file`: the script comes from a file that allowed edits can change.
+
+GNU `--sandbox` turns off `e`/`r`/`w`, but BSD sed doesn't have it, so don't rely on it.
+
+A validator (`validators/sed.ts`) could allow it safely:
+
+- Ask on `-i`, `-I`, `--in-place*`, `-f`, `--file*`, and any option it doesn't know.
+- Take the script from `-e`/`--expression` or the first non-option word. Parsing sed scripts
+  exactly is fiddly (custom delimiters, escapes, `{}` blocks), so accept only simple forms: line
+  addresses, `p`, `d`, `q`, and `s/…/…/` with flags from `[gpI0-9]`. Anything else asks.
+- The remaining words are files and get the usual path check.
+
+Simpler alternative, if only line ranges are needed: an `allowedBashCommands` pattern like
+`^sed -n [0-9]+(,[0-9]+)?p [^ ]+$`.
+
 ## Allow npm test without a security gap
 
 `npm run typecheck` is allowed, but `npm test` still asks. Tests run code, and the agent may write
@@ -104,6 +131,53 @@ after it: compiling the regexes, names in `protectedPaths` without `/`, loading 
 Add tests for the cases above, and update "Fallbacks" in README.md: unknown fields make the config
 invalid.
 
+## Parallel tool calls that ask at the same time
+
+When the model makes several tool calls in one turn, more than one can need a dialog at the same
+time (e.g. two `bash` calls that both ask). They should be queued, so each dialog is shown and
+answered on its own, in order.
+
+Investigate first:
+
+- Does pi run tool calls in parallel, and does it call the `tool_call` handler for them at the same
+  time? Check `@earendil-works/pi-coding-agent` (the agent loop and `docs/extensions.md`).
+- What does pi-gui do with a second `ctx.ui.confirm` while one is open: queue it, replace the first,
+  or show both? Try it with two bash calls that ask, in one turn.
+
+Then implement: if neither queues, keep a queue in the extension (e.g. chain each dialog onto a
+shared promise) so only one dialog is open at a time. Add tests for two calls that ask at once.
+
+## A validator for codemode
+
+pi's `codemode` tool (https://pi.dev/docs/latest/codemode) takes a JavaScript script as input, run
+in a QuickJS sandbox. The script calls other tools (`tools.<name>(args)`), looks up tools
+(`describeNamespace(name)`, `describeTool(name)`, `searchTools(query)`, `ALL_TOOLS`), runs non-LLM
+models (`models.classify()`, `models.generateImages()`) and keeps values across calls
+(`store`/`load`). `allowedTools` can only allow all scripts or none, so every script asks, even one
+that only lists an MCP server's tools.
+
+Add a validator for `codemode` that decides from the script. First rule: allow a script that only
+calls `describeNamespace` (it reads nothing but tool descriptions, e.g. to find an MCP tool's
+parameters before calling it). Anything else asks.
+
+To find out first:
+
+- Do the tool calls inside a script reach extension `tool_call` handlers? The docs say a call that
+  "is blocked" rejects, which suggests yes. If so, each inner call is already checked on its own,
+  and the validator only has to judge what isn't a tool call: `models.*` (sends data to a
+  provider, costs money) and `store`. Then many more scripts could be allowed.
+- Whether pi-gui's bundled pi has codemode yet (it is behind a setting, see "Enable codemode").
+- Validators exist only for bash commands today (`bashValidators`). Add the same idea for tools,
+  e.g. a `validator` field on an `allowedTools` entry, with the same contract: allow or reject, and
+  say why.
+- How to tell that a script only calls `describeNamespace`: parsing JavaScript safely is hard.
+  Fail safe: accept only fixed forms, e.g. `return await describeNamespace("<name>")` with a plain
+  string (and an optional `// @options` first line), and ask for everything else.
+- Next candidates: `describeTool`, `searchTools`, `ALL_TOOLS`.
+
+Scripts can also run tool calls in parallel, so this ties into "Parallel tool calls that ask at the
+same time".
+
 ## Suggestions for pi
 
 Changes for pi itself (`@earendil-works/pi-coding-agent`), to propose or open a PR for, not for this
@@ -120,38 +194,24 @@ checks paths before a tool runs, like pi-gui-confirm, has to copy these rules an
 Proposal: export `resolveToCwd` (or `resolvePath`/`normalizePath`) from the package's main entry, so
 extensions can resolve a tool's path exactly as the tool will.
 
-## Suggestions for pi-gui
+## Suggestions for Pi Desktop
 
-Changes for the pi-gui project itself, to propose or open a PR for, not for this repo. Before
-proposing, find the pi-gui repository and look at how the relevant part works today.
+Changes for Pi Desktop (https://github.com/FaqFirebase/pi-desktop), to propose or open a PR for, not
+for this repo. Before proposing, look at how the relevant part works on its latest main.
 
-### Setting to show extension notifications
+### Code blocks in confirmation dialogs
 
-Extensions report problems with `ctx.ui.notify(message, "info" | "warning" | "error")`. pi defines
-it as fire-and-forget for front ends: "the client can display the information or ignore it"
-(`docs/rpc-extension-ui.md` in `@earendil-works/pi-coding-agent`). In pi-gui these messages don't
-seem to appear, so pi-gui-confirm's config errors (`pi-gui-confirm.json could not be loaded, so
-every tool call asks: …`) go unseen.
+The dialog for `ctx.ui.confirm(title, message)` shows the message as plain text: `PromptBody` in
+`src/renderer/src/components/extension-ui-dialog.tsx` renders it in a `<p>` with
+`whitespace-pre-wrap`, in the normal font. Line breaks are kept, but a codemode script or a long
+command is hard to read, and a ```` ``` ```` fence shows up as literal backticks.
 
-Proposal: a setting that decides whether extension notifications are shown, e.g. as a toast or in
-the thread, possibly per level (show warnings and errors, hide info).
+Proposal: render fenced blocks (```` ``` ```` lines) in the message as `<pre>` in a monospace font,
+with horizontal scrolling, and keep all other text plain. Plain-text messages from other extensions
+look the same as before. Full Markdown (with the chat's renderer) would also give syntax
+highlighting, but then links and especially images must be turned off, so an extension can't make
+the dialog load a remote image.
 
-First confirm that pi-gui really drops them: break `pi-gui-confirm.json` on purpose (e.g. add `"("`
-to `allowedBashCommands`), run a command, and see whether a warning appears. Restore the file after.
-
-### Richer formatting in confirmation dialogs
-
-The dialog from `ctx.ui.confirm(title, message)` shows the message as plain text. Allow richer
-formatting: preformatted text (keeps line breaks and alignment, e.g. for commands and diffs), or
-Markdown or HTML, depending on how the dialog is built today. pi-gui-confirm could then show, e.g.,
-the command in a code block and the reason it asks as a separate line.
-
-### Wider confirmation dialogs, with scrolling
-
-The dialog is narrow, and long text (commands, diffs, JSON) overflows it. Let it grow to the width
-of the thread's chat area, and add vertical and horizontal scrolling inside it when the text is
-larger than that.
-
-### Adjustable chat width
-
-Add a way to make the chat area wider: by dragging its edge, or by setting a width explicitly.
+Once it lands, change pi-gui-confirm's dialog text: wrap the command or codemode script in a fence
+and keep the summary and the reason it asks as plain lines above it. Other front ends then show the
+fences as text, which still reads fine.
