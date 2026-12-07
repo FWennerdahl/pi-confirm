@@ -151,6 +151,11 @@ describe("parser", () => {
     );
   });
 
+  test("drops redirections that throw output away", () => {
+    assert.deepEqual(words("ls 2>/dev/null stubs > /dev/null 2>&1 | head"), [["ls", "stubs"], ["head"]]);
+    assert.deepEqual(words("2>/dev/null ls"), [["ls"]]);
+  });
+
   for (const command of [
     "",
     "ls $HOME",
@@ -159,6 +164,19 @@ describe("parser", () => {
     'ls "`pwd`"',
     "ls > out",
     "ls < in",
+    "ls 2>/dev/nullx", // a file named /dev/nullx
+    "ls 2>/dev/null/x",
+    'ls 2>"/dev/null"',
+    "ls>/dev/null", // not at the start of a word
+    "ls 12>/dev/null",
+    "ls >>/dev/null",
+    "ls &>/dev/null",
+    "ls 2>&2",
+    "ls 1>&2",
+    "2>/dev/null", // zsh runs $NULLCMD (cat) for a redirection without a command
+    "2>/dev/null\nls",
+    "ls; 2>/dev/null",
+    "2>/dev/null; ls",
     "(ls)",
     "{ ls; }",
     "ls 'open",
@@ -192,6 +210,16 @@ describe("shell command paths", () => {
     ["ls link/missing", false], // doesn't exist: checked through its nearest existing folder, link
     ["ls \\; rm x", true], // the escaped ; is an argument to ls, not a separator
     ["grep -rn \"/api/\" .", false], // a search pattern that looks like a path outside: asks
+  ]);
+});
+
+describe("discarded output", () => {
+  cases([
+    ["ls stubs 2>/dev/null | head -40", true],
+    ["ls stubs 2> /dev/null", true],
+    ["grep -rn x stubs 2>&1 | head", true],
+    ["cd stubs && ls 2>/dev/null; ls ../flags", true],
+    ["ls /etc 2>/dev/null", false], // the command itself is still checked
   ]);
 });
 

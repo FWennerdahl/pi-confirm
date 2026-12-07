@@ -80,6 +80,12 @@ by single spaces. Comments (`# …`) are skipped, as the shell does. Lines with 
 backtick, `>`, `<`, `(`, `)`, `{` or `}` always ask, and so do `$` and backticks inside double quotes,
 where the shell still expands them. In single quotes or escaped (`'$HOME'`, `\$`), they're plain text.
 
+The exception: `>/dev/null`, `1>/dev/null`, `2>/dev/null` (also with a space after `>`) and `2>&1`
+only throw output away or merge stderr into stdout, so they are dropped and the rest of the command
+is checked as usual: `grep -n x f 2>/dev/null` is checked as `grep -n x f`. They must stand as words
+of their own; `ls>/dev/null`, `&>/dev/null`, `>>/dev/null` and a quoted target still ask, and so does
+a redirection without a command (zsh then runs `cat`).
+
 An allowed command also needs every argument that could be a path to stay inside the session folder.
 Which arguments a program reads as paths isn't known, so every argument is checked as if it were one:
 

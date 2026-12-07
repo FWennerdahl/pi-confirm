@@ -225,11 +225,16 @@ function unhide(text: string): string {
   return text.replace(/[\uE000-\uE002]/g, (char) => " \t\n"[char.charCodeAt(0) - 0xe000]);
 }
 
+// Redirections that only throw output away or merge stderr into stdout: 2>/dev/null, > /dev/null, 2>&1.
+// They can't read or write a file, so they are dropped from the words. Only at the start of a word,
+// and only when a separator, whitespace or the end follows: 2>/dev/nullx is a file.
+const DISCARD_REDIRECTION = /^(?:[12]?>[ \t]*\/dev\/null|2>&1)(?=[ \t\n;&|]|$)/;
+
 /**
  * Splits a shell command line into its commands (on |, &, ;, &&, || and newlines), with quotes,
  * escapes and comments removed, or returns undefined if the line uses anything this check doesn't
- * understand: substitutions, variables, redirections, subshells, groups or syntax errors.
- * Callers must treat undefined as "ask".
+ * understand: substitutions, variables, redirections (other than DISCARD_REDIRECTION), subshells,
+ * groups or syntax errors. Callers must treat undefined as "ask".
  */
 export function parseBashCommands(commandLine: string): ShellCommand[] | undefined {
   // Ask on characters this parser can't represent exactly: its own whitespace placeholders, and
@@ -246,6 +251,8 @@ export function parseBashCommands(commandLine: string): ShellCommand[] | undefin
   let plainStart = false;
   let unquotedGlob = false;
   let quote: "'" | '"' | undefined;
+  // zsh runs $NULLCMD (cat) for a redirection without a command, so such a command must ask.
+  let redirection = false;
 
   const addChar = (char: string, plain: boolean) => {
     if (!inWord) plainStart = plain;
@@ -262,6 +269,7 @@ export function parseBashCommands(commandLine: string): ShellCommand[] | undefin
     commands.push({ words, text: words.map((w) => w.text).join(" "), before, after });
     words = [];
     if (after !== "end") before = after;
+    redirection = false;
   };
 
   for (let i = 0; i < chars.length; i++) {
@@ -292,6 +300,14 @@ export function parseBashCommands(commandLine: string): ShellCommand[] | undefin
       if (next !== "\n") addChar(next, false); // the escaped character, taken literally
       continue;
     }
+    if (!inWord) {
+      const discard = DISCARD_REDIRECTION.exec(chars.slice(i).join(""));
+      if (discard) {
+        i += discard[0].length - 1; // only ASCII, so one char per code unit
+        redirection = true;
+        continue;
+      }
+    }
     if ("`$<>(){}".includes(char)) return undefined;
     if (char === "'" || char === '"') {
       if (!inWord) plainStart = false;
@@ -306,7 +322,7 @@ export function parseBashCommands(commandLine: string): ShellCommand[] | undefin
       }
       endWord();
       if (words.length === 0) {
-        if (char === "\n") continue; // a blank line, or a line break after && || |
+        if (char === "\n" && !redirection) continue; // a blank line, or a line break after && || |
         return undefined; // e.g. "; ls" or "a && && b"
       }
       endCommand(separator);
@@ -323,6 +339,7 @@ export function parseBashCommands(commandLine: string): ShellCommand[] | undefin
   if (quote) return undefined;
   endWord();
   if (words.length > 0) endCommand("end");
+  else if (redirection) return undefined;
   else if (before === "&&" || before === "||" || before === "|") return undefined; // unfinished line
   return commands.length > 0 ? commands : undefined;
 }

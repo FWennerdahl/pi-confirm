@@ -56,7 +56,9 @@ These hold until the maintainer decides otherwise (then update this file, see be
   `bash` can't be listed: it has its own rules.
 - **Shell parsing.** `parseBashCommands` splits a line into commands and words, removing quotes and
   escapes like bash/zsh do. Anything it doesn't fully understand (`$`, backticks, redirections,
-  subshells, groups, syntax errors, unusual whitespace) makes the whole line ask.
+  subshells, groups, syntax errors, unusual whitespace) makes the whole line ask. The one exception
+  is output thrown away (`2>/dev/null`, `>/dev/null`, `2>&1` as words of their own), which is dropped
+  from the command since it can't read or write a file.
 - **Patterns** in `allowedBashCommands`/`excludedBashCommands` are plain regexes matched against the
   whole normalized command (words joined by single spaces). Exclusions are `{ pattern, reason }`; a
   missing or empty reason reports the pattern instead. There is no `{path}` token: it was tried
