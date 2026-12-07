@@ -1,11 +1,11 @@
 /**
  * Tests for the grep validator, on its own. The core's path check is replaced by a simple stand-in:
  * words starting with / or ~ or containing a .. segment are outside; flags pass unless something
- * path-like is attached. The real check is tested in pi-gui-confirm.test.ts.
+ * path-like is attached. The real check is tested in pi-confirm.test.ts.
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Word } from "../pi-gui-confirm.ts";
+import type { Word } from "../pi-confirm.ts";
 import grep from "./grep.ts";
 import type { ValidatorHelpers } from "./types.ts";
 

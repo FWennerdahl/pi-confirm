@@ -1,6 +1,6 @@
 /**
  * The contract for bash validators. A validator decides about one command from its arguments (without
- * the command name, so one validator can serve several names). It is enabled in pi-gui-confirm.json:
+ * the command name, so one validator can serve several names). It is enabled in pi-confirm.json:
  *
  *   "bashValidators": { "grep": "grep" }   // the command grep is decided by validators/grep.ts
  *
@@ -8,7 +8,7 @@
  * unquoted globs, and excludedBashCommands. A validator replaces allowedBashCommands and the generic
  * argument check for its command, and may allow or reject for any reason.
  */
-import type { Word } from "../pi-gui-confirm.ts";
+import type { Word } from "../pi-confirm.ts";
 
 /** The core's checks, resolved from the folder the command runs in. */
 export interface ValidatorHelpers {

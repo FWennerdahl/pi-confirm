@@ -7,7 +7,7 @@
  * value as the next word must be known. One missing from the list would make its value look like the
  * search pattern; where that could happen, the first operand is checked like any other argument.
  */
-import type { Word } from "../pi-gui-confirm.ts";
+import type { Word } from "../pi-confirm.ts";
 import type { BashValidator, Verdict } from "./types.ts";
 
 // Options that take their value as the next word unless it is attached (-A3, --max-count=3), in GNU

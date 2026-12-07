@@ -81,8 +81,8 @@ Ideas to explore:
 
 ## Override the config from the user's pi folder
 
-Today the config is only read from `pi-gui-confirm.json` next to the extension. Make it possible to
-override it with a `pi-gui-confirm.json` in the user's pi folder (`~/.pi/agent/`, or wherever
+Today the config is only read from `pi-confirm.json` next to the extension. Make it possible to
+override it with a `pi-confirm.json` in the user's pi folder (`~/.pi/agent/`, or wherever
 `PI_CODING_AGENT_DIR` points; pi exports `getAgentDir()`), so the repo's file holds the defaults.
 To decide:
 
@@ -95,7 +95,7 @@ To decide:
 
 ## Project-specific configs
 
-Allow a `pi-gui-confirm.json` in a project's `.pi/` folder (pi's folder for project configuration,
+Allow a `pi-confirm.json` in a project's `.pi/` folder (pi's folder for project configuration,
 next to `.pi/settings.json`), so each project can allow its own commands and protect its own paths.
 Example: allow `npm run typecheck` only in repos whose script is plain `tsc`. Allowed globally, it
 runs whatever each repo's script says; that's why it was removed from the config.
@@ -139,10 +139,12 @@ answered on its own, in order.
 
 Investigate first:
 
-- Does pi run tool calls in parallel, and does it call the `tool_call` handler for them at the same
-  time? Check `@earendil-works/pi-coding-agent` (the agent loop and `docs/extensions.md`).
-- What does pi-gui do with a second `ctx.ui.confirm` while one is open: queue it, replace the first,
-  or show both? Try it with two bash calls that ask, in one turn.
+- Does pi call the `tool_call` handler for parallel calls at the same time? `docs/extensions.md` in
+  `@earendil-works/pi-coding-agent` says "Tool calls from one assistant message can run in
+  parallel"; check the agent loop to be sure.
+- What does terminal Pi do with a second `ctx.ui.confirm` while one is open: queue it, replace the
+  first, or show both? Try it with two bash calls that ask, in one turn. Pi Desktop queues them
+  itself (`src/main/pi-event-router.ts`).
 
 Then implement: if neither queues, keep a queue in the extension (e.g. chain each dialog onto a
 shared promise) so only one dialog is open at a time. Add tests for two calls that ask at once.
@@ -166,7 +168,6 @@ To find out first:
   "is blocked" rejects, which suggests yes. If so, each inner call is already checked on its own,
   and the validator only has to judge what isn't a tool call: `models.*` (sends data to a
   provider, costs money) and `store`. Then many more scripts could be allowed.
-- Whether pi-gui's bundled pi has codemode yet (it is behind a setting, see "Enable codemode").
 - Validators exist only for bash commands today (`bashValidators`). Add the same idea for tools,
   e.g. a `validator` field on an `allowedTools` entry, with the same contract: allow or reject, and
   say why.
@@ -189,7 +190,7 @@ pi's tools resolve their `path` argument with `resolveToCwd` (`dist/core/tools/p
 uses `normalizePath` (`dist/utils/paths.js`): it strips a leading `@`, turns `file://` URLs into
 paths, expands `~` and normalizes Unicode spaces. Neither function is exported (not in
 `dist/index.d.ts`, and the package's `exports` field only allows the main entry), so an extension that
-checks paths before a tool runs, like pi-gui-confirm, has to copy these rules and keep them in sync.
+checks paths before a tool runs, like pi-confirm, has to copy these rules and keep them in sync.
 
 Proposal: export `resolveToCwd` (or `resolvePath`/`normalizePath`) from the package's main entry, so
 extensions can resolve a tool's path exactly as the tool will.
@@ -212,6 +213,6 @@ look the same as before. Full Markdown (with the chat's renderer) would also giv
 highlighting, but then links and especially images must be turned off, so an extension can't make
 the dialog load a remote image.
 
-Once it lands, change pi-gui-confirm's dialog text: wrap the command or codemode script in a fence
+Once it lands, change pi-confirm's dialog text: wrap the command or codemode script in a fence
 and keep the summary and the reason it asks as plain lines above it. Other front ends then show the
 fences as text, which still reads fine.

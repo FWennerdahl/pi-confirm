@@ -1,5 +1,5 @@
 {
-  "name": "pi-gui-confirm",
+  "name": "pi-confirm",
   "version": "0.0.0",
   "private": true,
   "description": "Pi extension that asks for confirmation before tool calls, with allowlists for read-only tools and shell commands",

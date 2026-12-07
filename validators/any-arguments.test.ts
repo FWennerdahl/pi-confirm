@@ -1,10 +1,10 @@
 /**
  * Tests for the any-arguments validator, on its own. What the core still checks around it (globs, the
- * folder, exclusions) is tested in pi-gui-confirm.test.ts.
+ * folder, exclusions) is tested in pi-confirm.test.ts.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Word } from "../pi-gui-confirm.ts";
+import type { Word } from "../pi-confirm.ts";
 import anyArguments from "./any-arguments.ts";
 import type { ValidatorHelpers } from "./types.ts";
 

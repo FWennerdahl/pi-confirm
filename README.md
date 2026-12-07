@@ -1,16 +1,17 @@
-# pi-gui-confirm
+# pi-confirm
 
 A [Pi](https://pi.dev) extension that asks for confirmation before tool calls, with allowlists for
-tools and shell commands. Built for pi-gui; also works in terminal Pi.
+tools and shell commands. Works in any Pi front end that shows extension dialogs (terminal Pi,
+Pi Desktop, pi-gui); without one, calls that would ask are blocked.
 
 ## Install
 
-Add the extension to `~/.pi/agent/settings.json`, then start a new thread:
+Add the extension to `~/.pi/agent/settings.json`, then start a new session:
 
 ```json
 "extensions": [
-  "~/dev/pi-gui-confirm/pi-gui-confirm.ts",
-  "~/dev/pi-gui-confirm/bash-summary.ts"
+  "~/dev/pi-confirm/pi-confirm.ts",
+  "~/dev/pi-confirm/bash-summary.ts"
 ]
 ```
 
@@ -18,7 +19,7 @@ Add the extension to `~/.pi/agent/settings.json`, then start a new thread:
 
 ## Configuration
 
-`pi-gui-confirm.json`, next to the extension. It is read on every tool call, so changes apply
+`pi-confirm.json`, next to the extension. It is read on every tool call, so changes apply
 immediately.
 
 | Field | Meaning |
@@ -36,7 +37,7 @@ as file paths:
 
 ```json
 "allowedTools": [
-  { "name": "list_threads" },
+  { "name": "mcp__linear__get_issue" },
   { "name": "read", "paths": { "path": "read" } },
   { "name": "edit", "paths": { "path": "write" } },
   { "name": "mcp__files__copy", "paths": { "source": "read", "destination": "write" } }
@@ -147,8 +148,8 @@ run before every command and can change what a command name means (aliases, func
 
 ### Fallbacks
 
-- If the config is missing or invalid, every tool call asks and a warning is sent (terminal Pi shows
-  it; pi-gui may not).
+- If the config is missing or invalid, every tool call asks and a warning is sent. How it shows depends on
+  the front end: terminal Pi prints it, Pi Desktop shows a toast that fades, pi-gui may not show it.
 - Without a UI (print or JSON mode), calls that would ask are blocked.
 
 ## bash-summary (optional)

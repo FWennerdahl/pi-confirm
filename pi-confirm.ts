@@ -1,8 +1,8 @@
 /**
- * pi-gui-confirm: asks the user before any tool call that pi-gui-confirm.json doesn't allow.
+ * pi-confirm: asks the user before any tool call that pi-confirm.json doesn't allow.
  * Enforces confirmation in Pi itself, so it doesn't rely on the model following instructions.
  *
- * pi-gui-confirm.json (next to this file):
+ * pi-confirm.json (next to this file):
  *   allowedTools                tools that don't ask: { "name": tool name (`*` is a wildcard),
  *                               "paths": { argument name: "read" | "write" } (optional) }. Declared
  *                               arguments are file paths that must be inside the session folder
@@ -55,7 +55,7 @@ const NOTHING_ALLOWED: AllowList = {
 };
 
 function configPath(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), "pi-gui-confirm.json");
+  return join(dirname(fileURLToPath(import.meta.url)), "pi-confirm.json");
 }
 
 function stringList(value: unknown, field: string): string[] {
@@ -679,7 +679,7 @@ export function register(pi: ExtensionAPI, configFile: string) {
       allowList = await loadAllowList(configFile);
       lastConfigError = undefined;
     } catch (error) {
-      const message = `pi-gui-confirm.json could not be loaded, so every tool call asks: ${
+      const message = `pi-confirm.json could not be loaded, so every tool call asks: ${
         error instanceof Error ? error.message : String(error)
       }`;
       if (message !== lastConfigError && ctx.hasUI) ctx.ui.notify(message, "warning");

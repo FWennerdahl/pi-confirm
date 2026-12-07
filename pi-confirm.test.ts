@@ -1,5 +1,5 @@
 /**
- * Tests for the core checks in pi-gui-confirm.ts: the shell command parser and check, tool paths, and
+ * Tests for the core checks in pi-confirm.ts: the shell command parser and check, tool paths, and
  * the config. Run with `npm test` (Node 22.18 or later runs TypeScript directly). Uses fixture
  * folders in a temporary folder:
  *   repo/                   the session folder
@@ -32,13 +32,13 @@ import {
   shellIsSupported,
   toolCallIsAllowed,
   toolPathIsAllowed,
-} from "./pi-gui-confirm.ts";
+} from "./pi-confirm.ts";
 
 let fixture: string;
 let repo: string;
 
 before(() => {
-  fixture = realpathSync(mkdtempSync(join(tmpdir(), "pi-gui-confirm-")));
+  fixture = realpathSync(mkdtempSync(join(tmpdir(), "pi-confirm-")));
   repo = join(fixture, "repo");
   mkdirSync(join(repo, "stubs"), { recursive: true });
   mkdirSync(join(repo, ".git", "hooks"), { recursive: true });
@@ -426,7 +426,7 @@ describe("tool paths are resolved like pi does", () => {
 
 describe("tool paths", () => {
   const protectedPaths = [".git", ".pi", ".envrc", "package.json"];
-  const configFile = () => join(repo, "stubs", "package.scala"); // stands in for pi-gui-confirm.json
+  const configFile = () => join(repo, "stubs", "package.scala"); // stands in for pi-confirm.json
   const allowed = (access: "read" | "write", path: string) =>
     toolPathIsAllowed(access, resolveToolPath(path, repo)!, repo, protectedPaths, [configFile()]);
 
@@ -482,7 +482,7 @@ describe("tool paths", () => {
 });
 
 describe("allowed tools", () => {
-  const configFile = () => join(repo, "stubs", "package.scala"); // stands in for pi-gui-confirm.json
+  const configFile = () => join(repo, "stubs", "package.scala"); // stands in for pi-confirm.json
   const config = {
     allowedTools: [
       { name: "list_threads" },

@@ -1,18 +1,18 @@
 # AGENTS.md
 
-Guidance for agents working on pi-gui-confirm. Personal project: one maintainer, no reviewers.
+Guidance for agents working on pi-confirm. Personal project: one maintainer, no reviewers.
 
 ## What this is
 
-A Pi extension that asks for confirmation before tool calls, unless `pi-gui-confirm.json` allows them.
+A Pi extension that asks for confirmation before tool calls, unless `pi-confirm.json` allows them.
 It enforces confirmation in Pi itself, so it doesn't depend on the model following instructions.
 
 | File | Purpose |
 |---|---|
-| `pi-gui-confirm.ts` | The extension: config loading, tool path checks, shell command parser, bash check, dialog |
-| `pi-gui-confirm.json` | The user's allow lists (read on every tool call) |
+| `pi-confirm.ts` | The extension: config loading, tool path checks, shell command parser, bash check, dialog |
+| `pi-confirm.json` | The user's allow lists (read on every tool call) |
 | `bash-summary.ts` | Optional: replaces the bash tool with one that takes a `summary` for the dialog title |
-| `pi-gui-confirm.test.ts` | Tests for the core: parser, bash check, tool paths, config, the `tool_call` handler (`node:test`) |
+| `pi-confirm.test.ts` | Tests for the core: parser, bash check, tool paths, config, the `tool_call` handler (`node:test`) |
 | `validators/` | Per-command validators (`grep.ts`, `any-arguments.ts`), their contract (`types.ts`) and their tests |
 | `README.md` | User documentation: config fields and the rules for tool calls and shell commands |
 | `TODO.md` | Open work and ideas |
@@ -104,9 +104,9 @@ npm test            # node --test *.test.ts validators/*.test.ts
   If `node` or `npm` isn't found, or the version is older, tell the maintainer instead of guessing a
   path to a Node installation.
 - `tsc` must report no errors.
-- Every change in behavior gets test cases in `pi-gui-confirm.test.ts`, or in
+- Every change in behavior gets test cases in `pi-confirm.test.ts`, or in
   `validators/<name>.test.ts` for a validator, with a short comment on cases whose outcome isn't
-  obvious. Tests use their own config and fixture folders, never `pi-gui-confirm.json`.
+  obvious. Tests use their own config and fixture folders, never `pi-confirm.json`.
 - Update `README.md` when the config or the rules users rely on change.
 
 ## TODO.md
